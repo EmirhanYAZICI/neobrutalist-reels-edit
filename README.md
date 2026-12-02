@@ -1,107 +1,82 @@
-# Neobrutalist Reels Edit
+# neobrutalist-reels-edit
 
-A Claude Code skill that turns **raw footage + one voiceover file** into a finished
-**1080x1920 / 60fps** vertical edit where every sentence lands on the shot that shows what it
-says - with a consistent Tactical Neobrutalism design system and an audio master that is
-measured, not guessed.
+Türkçe seslendirmeye kelime bazında senkronlu, `1080×1920` (`30 fps`) dikey Reels/Shorts kurgusu üreten uçtan uca Remotion + FFmpeg + Whisper üretim kiti ve 8 temalı tasarım sistemi.
 
-Built on [Remotion](https://remotion.dev) (React motion graphics), ffmpeg and local
-word-level ASR. No cloud editor, no subscription, no manual timeline.
+Hem **A-10 Thunderbolt II Soft-Taktiksel Premiere** standardını (`SURFACE_MODE = 'soft'`, varsayılan) hem de klasik yüksek kontrastlı **Neobrutalist** modu (`SURFACE_MODE = 'brutal'`) destekler.
 
-![style](docs/style.svg)
+## Özellikler
 
-## What it does
+- **8 Hazır Renk & Doku Teması:** `tactical`, `midnight`, `stadium`, `inferno`, `acidlab`, `mono`, `royal`, `arctic` (`src/config.ts` içinden tek satırda değişir).
+- **Soft-Taktiksel Premiere Standardı (`SURFACE_MODE = 'soft'`):**
+  - Yumuşak çerçeveler (`borderRadius: 22`), buzlu cam başlık ve telemetri hapları, ekran içi araç etiketi (`TEARDOWN`, `AI`, `SKILL`) sızıntısı sıfır.
+  - Başlıkların üzerinde oval `kicker` rozeti yoktur; kanal logosu `top: 356px` konumunda doğrudan başlık bandının üzerinde durur.
+  - `TransitionSlot` ile hareket bulanıklıklı `whipLeft`, `zoomIn`, `zoomOut`, `slideUp`, `wipeRight` geçişleri ve `Easing.inOut(Easing.sin)` Ken Burns.
+- **Kare (`1:1`) & Görsel Ağırlıklı Kurgu:** `contact_sheets.py` görsellerin en-boy oranını otomatik sınıflandırır; `isImage` desteği sayesinde yalnızca fotoğraflarla bile dinamik split-screen, freeze-frame `?` ve veri sayaçları üretilir.
+- **`.glb` 3D Model Kesit Kiti:** `template/3d_scenes/` ile X-Ray / patlatılmış 3D kesit sahneleri `KESİT // 01..04` etiketleriyle `1040×680` `30 fps` olarak deterministik render edilir.
+- **Seslendirme Öncelikli Çift Sidechain Mastering (`mix_audio.py`):**
+  - Seslendirme `-15.5 LUFS` ile her zaman en önde, müzik (`-36..-39 LUFS`) ve SFX (`-30..-32 LUFS`) konuşma altında sidechain ile bastırılmış.
+  - `--dry-run` ile konfigürasyon ve SFX dosya doğrulaması, final master `-15.8 LUFS` / `<= -4.5 dBTP`.
+- **Saf Beyaz Türkçe Altyazı (`Subtitles.tsx`):** `faster-whisper` kelime zamanlamasına bağlı `65px` saf beyaz (`#FFFFFF`) altyazı ve doğru `i → İ` / `ı → I` dönüşümü (`SUB_BLOCKS` ve `SUBS` uyumlu).
 
-| Step | Tool |
-|---|---|
-| Index every clip, find the hero seconds | `scripts/contact_sheets.py` |
-| Word-level transcript of the voiceover | `scripts/transcribe.py` (faster-whisper) |
-| Subtitle blocks locked to those words | `scripts/build_subtitles.py` |
-| Cut hero clips at a uniform format | `scripts/cut_clips.py` |
-| Compose scenes with a motion-graphics kit | `template/` (Remotion) |
-| Catch blocks that outrun their clip | `scripts/check_overruns.py` |
-| CC0 sound effects, normalised | `scripts/fetch_sfx.py` |
-| Voiceover + SFX + optional music master | `scripts/mix_audio.py` |
-| Verify loudness, black and frozen frames | `scripts/verify_edit.py` |
+## Dizin Yapısı
 
-## The design system
-
-Tactical Neobrutalism: **0 px radius, 6-8 px black borders, hard shadows with zero blur**,
-signal red `#FF2A2A`, warning yellow `#FFE600`, acid green `#CCFF00`, high-voltage blue
-`#00E5FF` on black and concrete `#F4F4F0`. Spring physics, never linear fades. Cross-dissolves
-are banned.
-
-### Component kit (`template/src/components/`)
-
-- **`Clip`** - the windowed shot. A 1920 px source is shown 1040 px wide (a *downscale*, so it
-  stays sharp) inside a bordered window, over a blurred copy of itself. This is the fix for the
-  usual vertical-edit problem: cropping 16:9 into 9:16 upscales 1.78x, softens the picture and
-  throws away 70% of the frame.
-- **`Graphics`** - `BrutalCard`, `GiantQ` (the giant question mark), `CrossOut`, `SpeedCounter`,
-  `TargetBox`, `WarnBand`, `HudFrame`, `EmpRings`, `CloneSwarm`, `HyperCollage`, `SplitBar`.
-- **`Fx`** - grain, grid texture, impact frames, flashes, camera shake, RGB split, glitch slices.
-- **`Subtitles`** - single line, auto-fitted to the frame, Turkish-correct uppercase
-  (`İ` vs `I`), accent words in yellow, spring pop-in.
-- **`Chrome`** - broadcast chrome: corner ticks, hairlines, slate tag, running timecode.
-
-## Themes
-
-Eight presets ship with the template. Switch one line in `src/config.ts` and the whole edit
-restyles - colours, border weight, shadow depth, grain, texture, chrome and subtitle accent:
-
-```ts
-export const ACTIVE_THEME: ThemeName = 'stadium';
-export const SLATE_TAG = 'NY YANKEES // 2026';   // top-left broadcast tag
-export const FOOTER_TAG = 'SPORTS // RECAP';      // small label under the bottom rail
+```text
+neobrutalist-reels-edit/
+├── SKILL.md
+├── README.md
+├── references/
+│   ├── audio.md
+│   ├── image-heavy-and-glb.md
+│   ├── layout.md
+│   ├── pacing.md
+│   └── qa-checklist.md
+├── scripts/
+│   ├── build_subtitles.py
+│   ├── check_overruns.py
+│   ├── contact_sheets.py
+│   ├── cut_clips.py
+│   ├── fetch_sfx.py
+│   ├── mix_audio.py
+│   ├── transcribe.py
+│   └── verify_edit.py
+├── tests/
+└── template/
+    ├── package.json
+    ├── remotion.config.ts
+    ├── tsconfig.json
+    ├── 3d_scenes/
+    └── src/
+        ├── config.ts
+        ├── theme.ts
+        ├── themes.ts
+        ├── Main.tsx
+        ├── Root.tsx
+        ├── data/subtitles.ts
+        ├── scenes/Scenes.tsx
+        └── components/
+            ├── Chrome.tsx
+            ├── Clip.tsx
+            ├── EditorialCards.tsx
+            ├── Fx.tsx
+            ├── Graphics.tsx
+            ├── LogoBug.tsx
+            ├── Subtitles.tsx
+            └── Transitions.tsx
 ```
 
-| Theme | Use it for | Signature |
-|---|---|---|
-| `tactical` | defence, aviation, hardware | black + concrete, signal red, acid green |
-| `midnight` | night tech, AI, software, finance | deep navy, ice blue, electric cyan |
-| `stadium` | sports, baseball, match recaps | navy + cream, signal orange, pinstripes |
-| `inferno` | motorsport, action, hype | black, ember orange, hot red, halftone |
-| `acidlab` | science, biotech, data | bone white, acid green, magenta |
-| `mono` | editorial, essays, minimal | pure black and white, one yellow accent |
-| `royal` | history, luxury, documentary | deep plum, gold, bone |
-| `arctic` | winter, travel, clean product | ice white, cobalt, glacier blue |
+## Kurulum ve Hızlı Başlangıç
 
-Scenes never hardcode a colour: components read the seven theme slots (`ink`, `surface`,
-`text`, `danger`, `warn`, `primary`, `info`), so a scene written for one theme renders in all
-eight. Add your own by appending to `src/themes.ts`.
-
-## Install
-
-```bash
-git clone https://github.com/EmirhanYAZICI/neobrutalist-reels-edit \
-  ~/.claude/skills/neobrutalist-reels-edit
-```
-
-Claude Code picks the skill up automatically. Then just ask, in any language:
-
-> "Bu klasördeki videolarla ses kaydına göre dikey bir kurgu yap"
-> "Make a vertical Reels edit from this footage and voiceover"
-
-Requirements: Node 18+, ffmpeg on PATH, Python 3.9+, and `pip install faster-whisper` for the
-transcription step.
-
-## Hard rules the skill enforces
-
-1. No random clip placement - every shot answers the sentence spoken over it.
-2. Never upscale into the 9:16 frame; window the source instead.
-3. `block_frames * speed / 60 + clip_from <= clip_duration`, checked automatically.
-4. Turkish uppercase needs an explicit `i -> İ` pass, not CSS `text-transform`.
-5. Audio is measured: SFX at -3 dBTP, music at -20 LUFS and ducked, master -16 LUFS / -4.5 dBTP.
-6. CC0 audio by default - "non-commercial" does not waive CC BY attribution.
-
-## Documentation
-
-- [`SKILL.md`](SKILL.md) - the pipeline Claude follows
-- [`references/layout.md`](references/layout.md) - the 1080x1920 grid and safe zones
-- [`references/pacing.md`](references/pacing.md) - shot lengths, speed ramps, impact grammar
-- [`references/audio.md`](references/audio.md) - loudness targets, cue map, licensing
-- [`references/qa-checklist.md`](references/qa-checklist.md) - what to verify before export
-
-## License
-
-MIT. The template ships no media: bring your own footage, voiceover and logo.
+1. **Bağımlılıklar:** Node.js 18+, Python 3.10+ (`faster-whisper`), FFmpeg / FFprobe (`PATH` üzerinde).
+2. **Şablon Kurulumu:** `template/` içinde `npm install` çalıştırın.
+3. **Altyazı ve Klipler:**
+   ```bash
+   python scripts/contact_sheets.py "<medya_klasoru>" sheets
+   python scripts/transcribe.py "voice.mp3" transcript.json "terimler" --language=tr
+   python scripts/build_subtitles.py transcript.json template/src/data/subtitles.ts --fix fixes.json
+   python scripts/check_overruns.py template/src/scenes/Scenes.tsx template/public/clips --fps 30
+   ```
+4. **Test ve Doğrulama:**
+   ```bash
+   python -m unittest discover -s tests -v
+   cd template && npm run typecheck
+   ```
