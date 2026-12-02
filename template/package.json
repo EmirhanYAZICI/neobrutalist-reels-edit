@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "remotion studio",
-    "render": "remotion render Main out/edit.mp4"
+    "typecheck": "tsc --noEmit",
+    "render": "remotion render Main out/edit.mp4 --crf=17"
   },
   "dependencies": {
     "@remotion/cli": "4.0.407",
