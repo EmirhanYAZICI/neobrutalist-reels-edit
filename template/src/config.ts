@@ -10,8 +10,12 @@ import type {ThemeName} from './themes';
  */
 export const ACTIVE_THEME: ThemeName = 'tactical';
 
+/** Surface preset: 'soft' uses centered frosted frames (A-10 standard); 'brutal' uses hard 0px borders. */
+export type SurfaceMode = 'soft' | 'brutal';
+export const SURFACE_MODE: SurfaceMode = 'soft';
+
 /** Slate tag drawn top-left by Chrome.tsx. Set it to the subject of the video. */
 export const SLATE_TAG = 'YOUR SUBJECT HERE';
 
-/** Small label under the bottom hairline. Set it to your channel or topic line. */
+/** Small label under the bottom hairline (brutal mode). Set it to your channel or topic line. */
 export const FOOTER_TAG = 'YOUR CHANNEL // TOPIC';
