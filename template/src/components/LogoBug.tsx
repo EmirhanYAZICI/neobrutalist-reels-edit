@@ -1,26 +1,45 @@
 import React from 'react';
 import {AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {SURFACE_MODE} from '../config';
 
-/** Channel logo bug: small pill, top centre, inside the Reels/Shorts safe zone. */
-export const LogoBug: React.FC<{y?: number; width?: number}> = ({y = 96, width = 300}) => {
+/**
+ * Channel logo bug.
+ * In 'soft' mode (A-10 standard), sits cleanly centered just above the headline band (y = 356, width = 312).
+ * In 'brutal' mode, sits in the top safe zone (y = 96).
+ */
+export const LogoBug: React.FC<{y?: number; width?: number; src?: string}> = ({
+  y,
+  width,
+  src = 'logo.png',
+}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const s = spring({frame: frame - 10, fps, config: {stiffness: 180, damping: 18}});
-  const appear = interpolate(s, [0, 1], [0.8, 1]);
+  const isSoft = SURFACE_MODE === 'soft';
+
+  const resolvedY = y ?? (isSoft ? 356 : 96);
+  const resolvedWidth = width ?? (isSoft ? 312 : 300);
+
+  const appear = interpolate(
+    spring({frame: frame - 2, fps, config: {stiffness: 160, damping: 20}}),
+    [0, 1],
+    [0.88, 1]
+  );
 
   return (
     <AbsoluteFill style={{pointerEvents: 'none'}}>
       <Img
-        src={staticFile('logo.png')}
+        src={staticFile(src)}
         style={{
           position: 'absolute',
-          top: y,
-          left: (1080 - width) / 2,
-          width,
+          top: resolvedY,
+          left: (1080 - resolvedWidth) / 2,
+          width: resolvedWidth,
           height: 'auto',
           opacity: 0.96,
           transform: `scale(${appear})`,
-          filter: 'drop-shadow(5px 5px 0px rgba(0,0,0,0.85))',
+          filter: isSoft
+            ? 'drop-shadow(0px 8px 26px rgba(0,0,0,0.62))'
+            : 'drop-shadow(5px 5px 0px rgba(0,0,0,0.85))',
         }}
       />
     </AbsoluteFill>
