@@ -1,90 +1,117 @@
 import React from 'react';
 import {AbsoluteFill, Sequence} from 'remotion';
-import {Clip} from '../components/Clip';
-import {BrutalCard, GiantQ, SpeedCounter, TargetBox} from '../components/Graphics';
-import {Flash, ImpactFrame, Shake} from '../components/Fx';
-import {C} from '../theme';
+import {MediaClip} from '../components/Clip';
+import {NewsHeadline, SourceTag} from '../components/Graphics';
+import {TransitionSlot, TransitionType} from '../components/Transitions';
+import {C, f} from '../theme';
 
-/* ------------------------------------------------------------------ layout
- * Hero window: 1040 px wide 16:9 at y=600 (see references/layout.md).
- * Cards live in the bands above (CARD_TOP) and below (CARD_BOT) the window,
- * the subtitle line sits at y=1340, the logo at the top.
- * Split screen: two 860 px windows at y=330 and y=848.
- */
-export const WIN_W = 1040;
-export const WIN_TOP = 600;
-export const WIN_H = Math.round((WIN_W * 9) / 16);
-const CARD_TOP = 430;
-const CARD_BOT = 1186;
-const SPLIT_W = 860;
-const SPLIT_TOP_Y = 330;
-const SPLIT_BOT_Y = 848;
+type SceneBlockProps = {
+  fromSec: number;
+  toSec: number;
+  totalFrames: number;
+  inType?: TransitionType;
+  outType?: TransitionType;
+  inFrames?: number;
+  overlapOut?: number;
+  flareColor?: string;
+  children: (ctx: {
+    backdropOpacity: number;
+    fgStyle: React.CSSProperties;
+    overlayOpacity: number;
+    exactFrames: number;
+  }) => React.ReactNode;
+};
 
-/** One shot. `from`/`durationInFrames` are frames at 60 fps, derived from the voiceover. */
-const S: React.FC<{from: number; durationInFrames: number; children: React.ReactNode}> = ({
-  from,
-  durationInFrames,
+/** Wraps a scene on spoken boundaries with Premiere-style overlap tail. */
+export const SceneBlock: React.FC<SceneBlockProps> = ({
+  fromSec,
+  toSec,
+  totalFrames,
+  inType = 'whipLeft',
+  outType = 'dissolve',
+  inFrames = 9,
+  overlapOut = 9,
+  flareColor,
   children,
-}) => (
-  <Sequence from={from} durationInFrames={durationInFrames} layout="none">
-    {children}
-  </Sequence>
-);
+}) => {
+  const from = f(fromSec);
+  const exactFrames = Math.max(1, f(toSec) - from);
+  const maxDur = Math.max(1, totalFrames - from);
+  const totalDur = Math.min(maxDur, exactFrames + (outType === 'none' ? 0 : overlapOut));
 
-const Base: React.FC<{children: React.ReactNode}> = ({children}) => (
-  <AbsoluteFill style={{backgroundColor: C.black}}>{children}</AbsoluteFill>
-);
+  return (
+    <Sequence from={from} durationInFrames={totalDur} layout="none">
+      <TransitionSlot
+        exactFrames={exactFrames}
+        inType={inType}
+        outType={outType}
+        inFrames={inFrames}
+        outFrames={overlapOut}
+        flareColor={flareColor}
+      >
+        {({backdropOpacity, fgStyle, overlayOpacity}) =>
+          children({backdropOpacity, fgStyle, overlayOpacity, exactFrames})
+        }
+      </TransitionSlot>
+    </Sequence>
+  );
+};
 
-/** Split screen + the hook question. */
+// Replace clip names and timings from Whisper transcript.
+export const SCENES = {
+  s1: {from: f(0), dur: f(2.8)},
+  s2: {from: f(2.8), dur: f(2.2)},
+};
+
+export const TOTAL_FRAMES = SCENES.s2.from + SCENES.s2.dur;
+
 export const Scene1: React.FC = () => (
-  <Base>
-    <S from={0} durationInFrames={160}>
+  <SceneBlock fromSec={0.0} toSec={2.8} totalFrames={TOTAL_FRAMES} inType="none" outType="whipLeft" inFrames={0}>
+    {({backdropOpacity, fgStyle, overlayOpacity, exactFrames}) => (
       <AbsoluteFill>
-        <Clip src="clips/a.mp4" zoom={[1.0, 1.08]} winWidth={SPLIT_W} winTop={SPLIT_TOP_Y} />
-        <Clip
-          src="clips/b.mp4"
-          zoom={[1.0, 1.07]}
-          winWidth={SPLIT_W}
-          winTop={SPLIT_BOT_Y}
-          backdrop={false}
+        <MediaClip
+          src="hero_1x1.jpg"
+          isImage
+          zoom={[1.0, 1.06]}
+          durationFrames={exactFrames + 9}
+          winWidth={740}
+          winHeight={740}
+          winTop={588}
+          transformOrigin="50% 58%"
+          accentColor={C.yellow}
+          backdropOpacity={backdropOpacity}
+          windowStyle={fgStyle}
         />
-        <BrutalCard label="SALDIRI" at={6} bg={C.red} from="left" style={{top: 252, left: 120}} fontSize={48} />
-        <BrutalCard label="KALKAN" at={14} bg={C.acid} from="right" style={{top: 756, right: 120}} fontSize={48} />
-        <Flash at={0} frames={4} />
+        <AbsoluteFill style={{opacity: overlayOpacity}}>
+          <NewsHeadline text="AÇILIŞ {DETAYI}" at={-6} top={472} />
+          <SourceTag label="SAHNE 01 // GÖRSEL" at={4} top={1344} />
+        </AbsoluteFill>
       </AbsoluteFill>
-    </S>
-
-    <S from={160} durationInFrames={140}>
-      <AbsoluteFill>
-        <Shake amount={7} speed={0.7}>
-          <Clip src="clips/a.mp4" zoom={[1.04, 1.18]} speed={0.85} />
-        </Shake>
-        <ImpactFrame at={14} frames={2} />
-        <GiantQ at={16} color={C.yellow} size={560} top={560} />
-      </AbsoluteFill>
-    </S>
-  </Base>
+    )}
+  </SceneBlock>
 );
 
-/** Hero shot with a tracked target box and a counter rolling to its number. */
 export const Scene2: React.FC = () => (
-  <Base>
-    <S from={0} durationInFrames={150}>
+  <SceneBlock fromSec={2.8} toSec={5.0} totalFrames={TOTAL_FRAMES} inType="whipLeft" outType="none" inFrames={9}>
+    {({backdropOpacity, fgStyle, overlayOpacity, exactFrames}) => (
       <AbsoluteFill>
-        <Clip src="clips/b.mp4" zoom={[1.0, 1.07]} />
-        <TargetBox at={10} x={320} y={760} w={440} h={300} label="TARGET // LOCK" />
-        <BrutalCard label="[ ÖRNEK KART ]" at={8} bg={C.concrete} from="left" style={{top: CARD_TOP, left: 70}} fontSize={50} mono />
+        <MediaClip
+          src="clips/hero.mp4"
+          speed={1.0}
+          zoom={[1.0, 1.08]}
+          durationFrames={exactFrames}
+          winWidth={1000}
+          winHeight={562}
+          winTop={655}
+          accentColor={C.red}
+          backdropOpacity={backdropOpacity}
+          windowStyle={fgStyle}
+        />
+        <AbsoluteFill style={{opacity: overlayOpacity}}>
+          <NewsHeadline text="İKİNCİ {SAHNE}" at={2} top={518} accentBg={C.red} />
+          <SourceTag label="SİSTEM ANALİZİ" at={4} top={1236} />
+        </AbsoluteFill>
       </AbsoluteFill>
-    </S>
-
-    <S from={150} durationInFrames={150}>
-      <AbsoluteFill>
-        <Shake amount={5} speed={0.8}>
-          <Clip src="clips/a.mp4" zoom={[1.0, 1.12]} speed={0.95} />
-        </Shake>
-        <SpeedCounter at={8} to={260} style={{top: CARD_TOP - 50, right: 70}} />
-        <BrutalCard label="TERMİNAL DALIŞ" at={70} bg={C.red} color={C.white} from="left" style={{top: CARD_BOT, left: 70}} fontSize={48} />
-      </AbsoluteFill>
-    </S>
-  </Base>
+    )}
+  </SceneBlock>
 );

@@ -1,63 +1,40 @@
-# Layout: the 1080x1920 grid
+# Layout: The 1080x1920 Centered Grid (`30 fps`)
 
-Everything is placed against fixed bands so the edit never collides with itself or with the
-platform UI.
+Everything aligns to fixed bands so media, titles, logo, and captions never collide with each other or Reels/Shorts UI overlays.
+
+## Vertical Bands (`SURFACE_MODE = 'soft'` Default — A-10 Standard)
 
 ```
 y=0      +------------------------------+
-         |  logo bug             y=96   |   top safe zone
-y=196    |  slate tag / timecode        |   Chrome.tsx
-y=236    |  -- hairline + corner ticks  |
-y=430    |  CARD_TOP band               |   cards above the window
-y=600    |  +------------------------+  |
-         |  |  HERO WINDOW 1040x585  |  |   Clip.tsx, sharp
-y=1185   |  +------------------------+  |
-y=1186   |  CARD_BOT band               |   cards below the window
-y=1286   |  -- hairline + corner ticks  |
-y=1340   |  SUBTITLE LINE (single)      |   Subtitles.tsx
-y=1500+  |  reserved for Reels UI       |   keep empty
+y=132    |  Frosted DOSYA / TIMECODE    |   Chrome.tsx (soft frosted pills)
+y=356    |  Channel Logo (width 312px)  |   LogoBug.tsx directly above headline
+y=518    |  NewsHeadline (no oval pill) |   EditorialCards.tsx / Graphics.tsx
+y=655    |  +------------------------+  |
+         |  |  HERO WINDOW 1000x562  |  |   Clip.tsx / MediaClip (borderRadius 22)
+y=1217   |  +------------------------+  |
+y=1236   |  SourceTag / RollingStat     |   Bottom data band
+y=1425   |  65px PURE WHITE SUBTITLES   |   Subtitles.tsx (y=1425, #FFFFFF only)
+y=1580+  |  Reserved for Reels UI       |   Keep empty
 y=1920   +------------------------------+
 ```
 
-## Why a window instead of a full-bleed crop
+When `SURFACE_MODE = 'brutal'`: `Chrome` switches to full hairlines (`TOP=236`, `BOT=1286`), corner `Tick` brackets, `LogoBug` at `y = 96`, and `Clip` uses `winWidth = 1040`, `winTop = 600`, `borderRadius = 0`.
 
-A 1920x1080 source filling 1080x1920 must be scaled to 3413 px wide: a 1.78x **upscale**, so
-the picture goes soft and 70% of the frame is cropped away - subjects fall outside the frame.
-Showing the same source 1040 px wide is a **downscale**, so it stays sharp and nothing is lost.
-The rest of the canvas is filled with a blurred, darkened copy of the same frame
-(blur 36px, brightness 0.58), which reads as depth rather than as empty black.
+## Handling `1:1` Square & Vertical Media Without Bottom Clipping
 
-- Hero window: winWidth 1040, winTop 600 (the defaults).
-- Split screen: two windows, winWidth 860 at winTop 330 and winTop 848. The second one must
-  pass backdrop={false}, otherwise its backdrop paints over the first window.
-- fullBleed exists for rare cases (a deliberately soft, dark background layer at low opacity).
-  Never use it for a shot the viewer has to read.
+Never squeeze a `1:1` square asset (for example `1000x1000`) into a `16:9` window when important details live near the bottom (cannon barrels, landing gear, tires, nose cones):
 
-## Zoom
+- Use **`winWidth={740} winHeight={740} winTop={588} transformOrigin="50% 58%"`**
+- Set `NewsHeadline` `top={472}` and `SourceTag` `top={1344}`
+- Check `durations.json` from `scripts/contact_sheets.py` for `"orientation": "square_1x1"`.
 
-Keep zoom inside [1.0, 1.25]. The window already downscales, so a little push-in stays sharp;
-past ~1.3 you are upscaling again. Alternate direction per shot (in / out) so cuts do not feel
-mechanical.
+## Titles & Logo Rules
 
-## Cards
+- **Zero oval kicker pills:** Never draw rounded kicker pills above `NewsHeadline`.
+- **Logo placement:** Place `LogoBug` at `y = 356, width = 312` in soft mode (`top` right above headline, below top telemetry pills), not jammed against the extreme top edge.
+- **Split Screen (Soft Mode):** Two `880x376` frames at `winTop={562}` and `winTop={954}` (`backdrop={false}` on both) over a shared blurred background, headline at `top={468}`, VS badge centered at `y = 927`.
 
-- Above the window: top CARD_TOP, left 70 (or right 70).
-- Below the window: top CARD_BOT, left 70.
-- Split screen: above the top window (top 252) and between the two (top 756).
-- A card is a 6px black border, 0 radius, 10px 10px 0 hard shadow, grid texture inside.
+## Subtitles & Turkish Case Mapping
 
-## Subtitles
-
-One line, never wrapped. Subtitles.tsx fits the font to the text:
-
-    fontSize = clamp(24, 48, (980 - gaps) / (chars * 0.78))
-
-0.78 em per glyph is measured for Arial Black including the 2.5px stroke; 0.62 (the naive
-advance width) overflows the frame. Accent words render in yellow, the rest white, each with a
-hard black shadow and stroke so they survive any background.
-
-Turkish uppercase needs an explicit pass:
-
-    s.replace(/i/g, 'I-with-dot').replace(/dotless-i/g, 'I').toLocaleUpperCase('tr-TR')
-
-CSS text-transform uppercase produces SIZCE instead of SiZCE with the dot.
+- Soft mode renders **65px pure white (`#FFFFFF`)** word-timed subtitles (`y = 1425`) with a thick `5px #000000` stroke and shadow, with zero yellow multi-color distractors.
+- Always map uppercase via `trUpper` (`i -> İ`, `ı -> I`) before calling `.toLocaleUpperCase('tr-TR')`.

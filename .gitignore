@@ -1,7 +1,11 @@
 node_modules/
 out/
 build/
+audio_work/
+__pycache__/
+*.pyc
 public/clips/
+public/3d/
 public/*.mp3
 public/*.mp4
 public/logo.png
