@@ -1,49 +1,33 @@
-# Audio: measured, not guessed
+# Audio: Voice-Forward & Measured Mastering
 
 ## Targets
 
-| Layer | Target |
-|---|---|
-| Voiceover | front, untouched except a 70 Hz high-pass |
-| SFX one-shots | peak-normalised to -3 dBTP (never LUFS: a transient reads quiet and still clips) |
-| Music bed | -20 LUFS, ducked under the voiceover |
-| Master | two-pass loudnorm to -16 LUFS / -4.5 dBTP |
+| Layer | Target | Processing |
+|---|---|---|
+| **Voiceover (VO)** | **`-15.5 LUFS`** (`Peak <= -2.5 dBFS`) | `highpass=f=80`, `acompressor (ratio=2.4)`, `3.2 kHz +2.2 dB`, two-pass `loudnorm` |
+| **SFX one-shots** | peak-normalised to `-3 dBTP`, **`-30..-32 LUFS`** in mix | `0.45x` gain trim + **always** sidechain-ducked under VO (`ratio=4.5`) |
+| **Music bed** | pre-duck `-25.5 LUFS`, **`-36..-39 LUFS`** under speech | `2.4 kHz -3.5 dB` vocal scoop + strong `sidechaincompress` (`ratio=5.0`) |
+| **Final Master** | two-pass loudnorm to **`-15.8 / -16.0 LUFS`**, **`<= -4.5 dBTP`** | Preserves `-4.0 dBTP` headroom after 320k AAC encode overshoot |
 
--4.5 on the master, not -4.0: the AAC encode adds 0.3 - 0.6 dB of true-peak overshoot, so a
--4.0 master fails the -4 dBTP gate after muxing.
+> **Critical bug rule:** Never bypass SFX sidechain ducking when a music bed is present. Both `[bg]` and `[sfxd]` must duck against `[vo]` before `amix`.
 
-## Before committing to a music bed
+## Before Committing to a Music Bed
 
-    ffmpeg -v info -t 60 -i bed.mp3 -af astats -f null -      # read "Noise floor dB"
+```bash
+ffmpeg -v info -t 60 -i bed.mp3 -af astats -f null -
+```
 
-Want below -45 dB. A noisy ambient bed (-20 dB noise floor, crest factor around 3) is heard as
-constant crackle across the whole video and no mixing fixes it: replace the track. Compare with
-the voiceover, which should read around -80 dB.
+Verify `"Noise floor dB"` sits below `-45 dB` (replace noisy ambient tracks around `-20 dB`).
 
-## Cue map
+## Cue Map (`mix.json`)
 
-Write cues as [time_s, sfx_name, gain] in mix.json, taken from the same frame numbers the
-scenes use (time = frame / 60). Typical set:
-
-- scene cut: short whoosh 0.3 - 0.7
-- card slam: shutter or thud 0.4 - 0.7
-- giant question mark: riser into boom, boom at 0.9 - 1.0
-- counter roll: three ticks at 0.25 - 0.3
-- impact / explosion: impact 0.9 plus boom 0.6
-- energy discharge: zap 0.9 - 1.0
-- system failure: glitch at 0.12 - 0.2 (crackle only where something is breaking)
-- closing montage: one whoosh per cut, 0.32 - 0.42
-
-Keep glitch and static out of everywhere else; stray digital noise reads as a broken export.
-
-## Ducking
-
-sidechaincompress with the voiceover as sidechain: music threshold 0.025 ratio 9,
-SFX threshold 0.05 ratio 4. Split the voiceover with asplit first, because the filter consumes
-its sidechain input.
+Write cues as `[time_s, sfx_name, gain]` in `mix.json` using scene seconds (`frame / 30` at 30 fps):
+- Scene whip / slide transition: short `whoosh` `0.35 - 0.60`
+- Counter / telemetry slam: `shutter` or `tick` `0.30 - 0.50`
+- Freeze question mark: `riser` + `boom` (`0.75 - 0.90`)
+- Impact / detonation: `impact` `0.85` + `boom` `0.55`
+- Validate before rendering: `python scripts/mix_audio.py mix.json --dry-run`
 
 ## Licensing
 
-CC0 by default (fetch_sfx.py search --cc0-only). CC BY needs visible attribution; "hobby",
-"non-commercial" and "I will not say where I got it" do not waive it. When the user wants no
-credits line, swap every CC BY asset for a CC0 one instead of shipping unattributed CC BY.
+Use CC0 by default (`python scripts/fetch_sfx.py search "query" --cc0-only`). If any CC BY file is included, verify `sfx/credits.txt` contains its attribution.
