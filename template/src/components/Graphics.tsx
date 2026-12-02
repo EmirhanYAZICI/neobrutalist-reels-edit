@@ -441,8 +441,8 @@ export const EmpRings: React.FC<{
   );
 };
 
-/** Skydagger cutout multiplying into a swarm: 1 -> 4 -> 16 -> many. */
-export const CloneSwarm: React.FC<{at: number; src?: string}> = ({at, src = 'skydager.jpg'}) => {
+/** Subject cutout multiplying into a swarm: 1 -> 4 -> 16 -> many. */
+export const CloneSwarm: React.FC<{at: number; src?: string}> = ({at, src = 'hero.jpg'}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame - at;
@@ -569,3 +569,12 @@ export const SplitBar: React.FC<{y?: number; thickness?: number; diagonal?: bool
       }}
     />
   );
+
+export {
+  FreezeQuestion,
+  HistoryTimelineStrip,
+  NewsHeadline,
+  RollingStat,
+  SourceTag,
+} from './EditorialCards';
+export type {TimelineMilestone} from './EditorialCards';
