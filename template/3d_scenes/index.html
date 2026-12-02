@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>3D Mühendislik ve Sistem Kesiti</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1040px;
+      height: 680px;
+      overflow: hidden;
+      background: #060C15;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #stage {
+      position: relative;
+      width: 1040px;
+      height: 680px;
+      background: radial-gradient(circle at 50% 48%, #102542 0%, #071222 65%, #040810 100%);
+    }
+    #cad-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(0, 229, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 229, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(to right, rgba(0, 229, 255, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 229, 255, 0.14) 1px, transparent 1px);
+      background-size: 32px 32px, 32px 32px, 160px 160px, 160px 160px;
+      pointer-events: none;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 1040px;
+      height: 680px;
+      display: block;
+      pointer-events: none;
+    }
+    #tag-top {
+      position: absolute;
+      top: 16px;
+      left: 18px;
+      display: flex;
+      align-items: center;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+    #tag-top .badge {
+      background: #FFC21A;
+      color: #000;
+      font-family: ui-monospace, monospace;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 1px;
+      padding: 6px 12px;
+    }
+    #tag-top .title {
+      background: rgba(13, 22, 34, 0.86);
+      color: #FFFFFF;
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 1.5px;
+      padding: 6px 14px;
+    }
+    #status-pill {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      background: rgba(13, 22, 34, 0.85);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      color: #00E5FF;
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 1.4px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="cad-grid"></div>
+    <canvas id="gl" width="1040" height="680"></canvas>
+    <div id="tag-top">
+      <span class="badge" id="badge-txt">KESİT // 01</span>
+      <span class="title" id="title-txt">YAPISAL ANALİZ</span>
+    </div>
+    <div id="status-pill">X-RAY // AKTİF</div>
+  </div>
+  <script type="module" src="./glb_stage.js"></script>
+</body>
+</html>
