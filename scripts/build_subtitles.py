@@ -1,91 +1,113 @@
 # -*- coding: utf-8 -*-
-"""transcript.json (word timestamps) -> src/data/subtitles.ts
+"""Build Remotion src/data/subtitles.ts (SUB_BLOCKS word-timed + SUBS compat chunks) from Whisper JSON.
 
-usage: python build_subtitles.py transcript.json src/data/subtitles.ts [--fix fixes.json]
-       [--max-words 4] [--max-span 1.5]
-
-fixes.json: {"word_as_heard": "correct spelling", "mühim+matlar": "mühimmatlar"}
-A key containing '+' merges that many consecutive words into one.
-ASR output is never shipped unedited: run the result past the actual script.
+Usage:
+    python scripts/build_subtitles.py transcript.json src/data/subtitles.ts [--fix fixes.json]
 """
-import argparse, json, io
+import argparse
+import io
+import json
+from pathlib import Path
 
 
 def load_words(path):
-    d = json.load(io.open(path, encoding='utf-8'))
-    return [{'w': x['word'].strip(), 's': x['start'], 'e': x['end']} for x in d['word_timestamps']]
+    """Load and strip word-level timestamps from Whisper JSON output."""
+    with io.open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    return [{"w": x["word"].strip(), "s": float(x["start"]), "e": float(x["end"])} for x in d["word_timestamps"]]
 
 
 def apply_fixes(words, fixes):
-    merges = {k: v for k, v in fixes.items() if '+' in k}
-    simple = {k: v for k, v in fixes.items() if '+' not in k}
+    """Apply multi-word merges (a+b -> ab), apostrophe joins and single-token ASR corrections."""
+    merges = {tuple(k.split("+")): v for k, v in fixes.items() if "+" in k}
+    simple = {k: v for k, v in fixes.items() if "+" not in k}
     out, i = [], 0
     while i < len(words):
-        hit = None
-        for key, val in merges.items():
-            parts = key.split('+')
-            if [w['w'] for w in words[i:i + len(parts)]] == parts:
-                hit = (val, len(parts))
+        matched = False
+        for parts, val in merges.items():
+            n = len(parts)
+            if [w["w"] for w in words[i : i + n]] == list(parts):
+                out.append({"w": val, "s": words[i]["s"], "e": words[i + n - 1]["e"]})
+                i += n
+                matched = True
                 break
-        if hit:
-            val, n = hit
-            out.append({'w': val, 's': words[i]['s'], 'e': words[i + n - 1]['e']})
-            i += n
+        if matched:
             continue
-        w = dict(words[i])
-        # a token starting with an apostrophe belongs to the previous word (TB2 + 'nin)
-        if w['w'].startswith("'") and out:
-            out[-1]['w'] += w['w']
-            out[-1]['e'] = w['e']
+
+        cur = dict(words[i])
+        if cur["w"].startswith("'") and out:
+            out[-1]["w"] += cur["w"]
+            out[-1]["e"] = cur["e"]
             i += 1
             continue
-        w['w'] = simple.get(w['w'], w['w'])
-        out.append(w)
+
+        cur["w"] = simple.get(cur["w"], cur["w"])
+        out.append(cur)
         i += 1
     return out
 
 
-def chunk(words, max_words, max_span):
-    chunks, cur = [], []
+def build_blocks(words, max_words=3, max_chars=23, max_span=1.45):
+    """Group word timestamps into readable subtitle blocks respecting span, char and clause boundaries."""
+    blocks, buf = [], []
     for w in words:
-        cur.append(w)
-        ends_clause = cur[-1]['w'][-1:] in '.?!,'
-        span = cur[-1]['e'] - cur[0]['s']
-        if len(cur) >= max_words or ends_clause or span > max_span:
-            chunks.append(cur)
-            cur = []
-    if cur:
-        chunks.append(cur)
-    return chunks
+        if buf:
+            candidate_txt = " ".join(x["w"] for x in buf) + " " + w["w"]
+            span = w["e"] - buf[0]["s"]
+            ends_clause = buf[-1]["w"][-1:] in ".?!:,"
+            if len(buf) >= max_words or len(candidate_txt) > max_chars or span > max_span or ends_clause:
+                blocks.append({
+                    "text": " ".join(x["w"] for x in buf),
+                    "start": round(buf[0]["s"], 3),
+                    "end": round(buf[-1]["e"], 3),
+                    "words": buf,
+                })
+                buf = []
+        buf.append(w)
+    if buf:
+        blocks.append({
+            "text": " ".join(x["w"] for x in buf),
+            "start": round(buf[0]["s"], 3),
+            "end": round(buf[-1]["e"], 3),
+            "words": buf,
+        })
+    return blocks
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('transcript')
-    ap.add_argument('out_ts')
-    ap.add_argument('--fix', default=None)
-    ap.add_argument('--max-words', type=int, default=4)
-    ap.add_argument('--max-span', type=float, default=1.5)
+    ap.add_argument("transcript")
+    ap.add_argument("out_ts")
+    ap.add_argument("--fix", default=None)
+    ap.add_argument("--max-words", type=int, default=3)
+    ap.add_argument("--max-chars", type=int, default=23)
+    ap.add_argument("--max-span", type=float, default=1.45)
     a = ap.parse_args()
 
-    fixes = json.load(io.open(a.fix, encoding='utf-8')) if a.fix else {}
+    if a.fix:
+        with io.open(a.fix, encoding="utf-8") as f:
+            fixes = json.load(f)
+    else:
+        fixes = {}
+
     words = apply_fixes(load_words(a.transcript), fixes)
-    chunks = chunk(words, a.max_words, a.max_span)
+    blocks = build_blocks(words, a.max_words, a.max_chars, a.max_span)
+    chunks = [{"text": b["text"], "start": b["start"], "end": b["end"]} for b in blocks]
 
-    with io.open(a.out_ts, 'w', encoding='utf-8') as f:
-        f.write('// auto-generated from the voiceover (word-level ASR). Do not hand-edit timings.\n')
-        f.write('export type Chunk = {text: string; start: number; end: number};\n\n')
-        f.write('export const SUBS: Chunk[] = [\n')
-        for c in chunks:
-            text = ' '.join(x['w'] for x in c)
-            f.write('  {text: %s, start: %.3f, end: %.3f},\n'
-                    % (json.dumps(text, ensure_ascii=False), c[0]['s'], c[-1]['e']))
-        f.write('];\n')
+    Path(a.out_ts).parent.mkdir(parents=True, exist_ok=True)
+    with io.open(a.out_ts, "w", encoding="utf-8") as f:
+        f.write("// Auto-generated from Whisper word timestamps\n")
+        f.write("export type SubWord = {w: string; s: number; e: number};\n")
+        f.write("export type SubBlock = {text: string; start: number; end: number; words: SubWord[]};\n")
+        f.write("export type Chunk = {text: string; start: number; end: number};\n\n")
+        f.write("export const SUB_BLOCKS: SubBlock[] = ")
+        f.write(json.dumps(blocks, ensure_ascii=False, indent=2))
+        f.write(";\n\nexport const SUBS: Chunk[] = ")
+        f.write(json.dumps(chunks, ensure_ascii=False, indent=2))
+        f.write(";\n")
 
-    print('%d chunks -> %s' % (len(chunks), a.out_ts))
-    for c in chunks[:5]:
-        print('  %.2f  %s' % (c[0]['s'], ' '.join(x['w'] for x in c)))
+    print(f"{len(blocks)} blocks -> {a.out_ts} (last end={blocks[-1]['end'] if blocks else 0}s)")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
